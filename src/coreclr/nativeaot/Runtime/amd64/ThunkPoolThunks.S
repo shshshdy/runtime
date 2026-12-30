@@ -47,6 +47,18 @@ PATCH_LABEL ThunkPool
     THUNKS_PAGE_BLOCK
     .endr
     .p2align PAGE_SIZE_LOG2
+#elif defined(TARGET_OPENHARMONY)
+// Thunk pool
+    .section .thunks ,"ax"
+    .p2align PAGE_SIZE_LOG2
+PATCH_LABEL ThunkPool
+    .rept (THUNKS_MAP_SIZE / PAGE_SIZE)
+    .p2align PAGE_SIZE_LOG2
+    THUNKS_PAGE_BLOCK
+    .endr
+    .space THUNKS_MAP_SIZE
+    .p2align PAGE_SIZE_LOG2
+    .section .text
 #else
 #error Unsupported OS
 #endif

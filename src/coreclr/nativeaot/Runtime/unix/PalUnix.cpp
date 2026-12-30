@@ -63,6 +63,8 @@
 
 #ifdef TARGET_APPLE
 #include <mach/mach.h>
+#elif defined(TARGET_OPENHARMONY)
+#include <stdint.h>
 #endif
 
 #ifdef TARGET_HAIKU
@@ -678,6 +680,45 @@ UInt32_BOOL PalAllocateThunksFromTemplate(HANDLE hTemplateModule, uint32_t templ
     *newThunksOut = (void*)addr;
 
     return UInt32_TRUE;
+#elif defined(TARGET_OPENHARMONY)
+    if (templateSize == 0)
+    {
+        return UInt32_FALSE;
+    }
+
+    long pageSize = sysconf(_SC_PAGESIZE);
+    if (pageSize == -1)
+    {
+        return UInt32_FALSE;
+    }
+
+    // Align templateSize to page boundary
+    size_t alignedSize = (templateSize + (size_t)pageSize - 1) & ~((size_t)pageSize - 1);
+    if (alignedSize > SIZE_MAX / 2)
+    {
+        return UInt32_FALSE; // Prevent overflow
+    }
+
+    size_t totalSize = 2 * alignedSize;
+    void* allocation = mmap(NULL, totalSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (allocation == MAP_FAILED)
+    {
+        return UInt32_FALSE;
+    }
+
+    // Copy template code to the first block
+    const void* templateSrc = (const void*)((uintptr_t)hTemplateModule + templateRva);
+    memcpy(allocation, templateSrc, templateSize);
+    __builtin___clear_cache((char*)allocation, (char*)allocation + templateSize);
+    // Set first block to RX permissions
+    if (mprotect(allocation, alignedSize, PROT_READ | PROT_EXEC) == -1)
+    {
+        munmap(allocation, totalSize);
+        return UInt32_FALSE;
+    }
+    __builtin___clear_cache((char*)allocation, (char*)allocation + templateSize);
+    *newThunksOut = allocation;
+    return UInt32_TRUE;
 #else
     PORTABILITY_ASSERT("UNIXTODO: Implement this function");
 #endif
@@ -694,6 +735,31 @@ UInt32_BOOL PalFreeThunksFromTemplate(void *pBaseAddress, size_t templateSize)
     } while (ret == KERN_ABORTED);
 
     return ret == KERN_SUCCESS ? UInt32_TRUE : UInt32_FALSE;
+#elif defined(TARGET_OPENHARMONY)
+    if (pBaseAddress == NULL || templateSize == 0)
+    {
+        return UInt32_FALSE;
+    }
+
+    long pageSize = sysconf(_SC_PAGESIZE);
+    if (pageSize == -1)
+    {
+        return UInt32_FALSE;
+    }
+
+    size_t alignedSize = (templateSize + (size_t)pageSize - 1) & ~((size_t)pageSize - 1);
+    if (alignedSize > SIZE_MAX / 2)
+    {
+        return UInt32_FALSE;
+    }
+
+    size_t totalSize = 2 * alignedSize;
+    if (munmap(pBaseAddress, totalSize) == -1)
+    {
+        return UInt32_FALSE;
+    }
+
+    return UInt32_TRUE;
 #else
     PORTABILITY_ASSERT("UNIXTODO: Implement this function");
 #endif

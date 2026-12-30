@@ -15,6 +15,9 @@ enum class SupportedISA
 
 SupportedISA DetermineSupportedISA()
 {
+#ifdef TARGET_OPENHARMONY
+    return SupportedISA::None;
+#else
     int cpuFeatures = minipal_getcpufeatures();
     if ((cpuFeatures & XArchIntrinsicConstants_Avx2) != 0)
     {
@@ -27,6 +30,7 @@ SupportedISA DetermineSupportedISA()
     {
         return SupportedISA::None;
     }
+#endif
 }
 
 static bool s_initialized;

@@ -396,7 +396,7 @@ EXTERN_C HRESULT QCALLTYPE RhAllocateThunksMapping(void** ppThunksSection)
     int thunkBlockSize = RhpGetThunkBlockSize();
     int templateSize = thunkBlocksPerMapping * thunkBlockSize;
 
-#ifndef TARGET_APPLE // Apple platforms cannot use the initial template
+#if !defined(TARGET_APPLE) || defined(TARGET_OPENHARMONY) // Apple platforms cannot use the initial template
     if (pThunksTemplateAddress == NULL)
     {
         // First, we use the thunks directly from the thunks template sections in the module until all

@@ -106,6 +106,10 @@ if [[ "$host_arch" == "wasm" ]]; then
     fi
 fi
 
+if [[ "$target_os" == "openharmony" ]]; then
+    cmake_extra_defines="$cmake_extra_defines -DCLR_CMAKE_TARGET_OS=openharmony"
+fi
+
 $cmake_command \
   --no-warn-unused-cli \
   -G "$generator" \
